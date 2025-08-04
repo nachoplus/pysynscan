@@ -148,7 +148,7 @@ class motors(comm):
             if initDone:
                 self._send_cmd('F',axis)  # Initialize
         return params
-
+        
     def get_parameters(self):
         '''
         Get main motor parameters.
@@ -264,23 +264,36 @@ class motors(comm):
         if not Tracking:
             if fastSpeed:
                 speedBit=0
+                lowBit = "0"
             else:
                 speedBit=1
+                lowBit = "2"
         else:
             if fastSpeed:
                 speedBit=1
+                lowBit = "3"
             else:
                 speedBit=0
+                lowBit = "1"
         if Tracking:
             value=16
         else:
             value=0
-        value=value+speedBit*32+CW
+        if(CW):
+            highBit = "0"
+        else:
+            highBit = "1"
+        
+            
+        #value=value+speedBit*32+CW
+        value = int(f"0x{lowBit}{highBit}", 16)
         #Send as two HEX digits
         logging.info(f'AXIS{axis}: Setting Motion Mode: {value} HEX:{value:02X}')
         response=self._send_cmd('G',axis,value,ndigits=2)   # SetMotionMode
         return response        
-
+    def set_T1_preset(self,axis,value):
+    	return self._set_T1_preset(axis,value)
+    	
     def _set_T1_preset(self,axis,value):
         '''Set step period for tracking speed'''
         if not self.params[axis]['countsPerRevolution']:
@@ -294,7 +307,7 @@ class motors(comm):
         #Position values are offseting by 0x800000
         response=self._send_cmd('j',axis)-0x800000  # GetAxisPosition
         return response
-
+        
     def axis_set_goto_targetCounts(self,axis,targetCounts):
         '''GoTo Target value in StepsCounts. Motors has to be stopped'''
         if not self.params[axis]['countsPerRevolution']:
@@ -360,7 +373,7 @@ class motors(comm):
       if self.params[axis]['countsPerRevolution']:
         self.axis_stop_motion(axis)
         actualPos=self.axis_get_pos(axis)
-        self.axis_set_motion_mode(axis,False,(targetDegrees<actualPos),True)
+        self.axis_set_motion_mode(axis,False,(targetDegrees<actualPos),False)
         self.axis_set_goto_target(axis,targetDegrees)
         self.axis_start_motion(axis)
 
@@ -495,7 +508,10 @@ class motors(comm):
           self.axis_track(1,alpha)
         if self.params[2]['countsPerRevolution']:
           self.axis_track(2,beta)
-
+    
+    def get_status(self, axis):
+        return self._decode_status(self.get_values({'Status':'f'})[1]['Status'])
+        
     def update_current_values(self,logaxis=2):
         '''Update current status and values
         logaxis can be 1,2,3 or None. 1 for only log current values of axis 1... 
