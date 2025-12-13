@@ -8,6 +8,7 @@
 #      G  Set Motion Mode
 #      I  Set Step Period (T1 preset value)
 #      S  Set Goto Target 
+#      T  Set Long Goto Step Period
 #      H  SetGotoTargetIncrement
 #      M  SetBreakPointIncrement
 #      E  Set Position / SetAxisPosition
@@ -37,6 +38,7 @@
 #
 # Tested successfully on:
 # - SkyWatcher AZ-GTI 
+# - SkyWatcher Virtuoso GTi firmware 3.40.AF
 # - open-synscan
 # - Star Adventurer Mini (AXIS1 only), but goto does not stop.
 #
@@ -45,14 +47,19 @@
 # https://inter-static.skywatcher.com/downloads/skywatcher_motor_controller_command_set.pdf
 
 import os
-import logging
 from synscan.comm import comm
 import time
+import logging
 
-UDP_IP = os.getenv("SYNSCAN_UDP_IP","192.168.4.1")
-UDP_PORT = int(os.getenv("SYNSCAN_UDP_PORT",11880))
-
-LOGGING_LEVEL=os.getenv("SYNSCAN_LOGGING_LEVEL",logging.INFO)
+try:
+  from os import getenv
+  UDP_IP = getenv("SYNSCAN_UDP_IP","192.168.4.1")
+  UDP_PORT = int(getenv("SYNSCAN_UDP_PORT",11880))
+  LOGGING_LEVEL=getenv("SYNSCAN_LOGGING_LEVEL",logging.INFO)
+except:
+  UDP_IP = None # use python interface syn.cmd()
+  UDP_PORT = 11880
+  LOGGING_LEVEL=0
 
 class motors(comm):
     '''
@@ -155,7 +162,7 @@ class motors(comm):
         Some of this parameters are needed for all calculations 
         so they have to be available to the rest of the code
 
-        Parameters are stored in a dict with te following keys:
+        Parameters are stored in a dict with the following keys:
 
             * countsPerRevolution
             * TimerInterruptFreq
@@ -305,6 +312,11 @@ class motors(comm):
         response=self._send_cmd('S',axis,targetCounts+0x800000) # SetGotoTarget 
         return response
 
+    def axis_set_long_goto_step_period(self,axis,stepPeriod):
+        logging.info(f'AXIS{axis}: Setting long goto step period to {stepPeriod}')
+        response=self._send_cmd('T',axis,stepPeriod) # long goto step period
+        return response
+
     def axis_set_goto_targetIncrementCounts(self,axis,targetCounts):
         #NOT IN USE. HAVE TO BE TESTED!!
         '''GoTo Target increment in StepsCounts. Motors has to be stopped'''
@@ -315,7 +327,7 @@ class motors(comm):
         #Position values are offseting by 0x800000
         response=self._send_cmd('H',axis,targetCounts+0x800000) # SetGotoTargetIncrement
         #Set Brake Point Increment
-        response=self._send_cmd('M',axis,0x000DAC)  # SetBreakPointIncrement
+        response=self._send_cmd('M',axis,0x000DAC)  # SetBrakePointIncrement
         return response
 
     def axis_wait2stop(self,axis):    
