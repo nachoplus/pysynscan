@@ -55,15 +55,16 @@ class commSerial:
     def __init__(self,serial_dev):
         import serial
         ''' Init the serial port '''
-        self.serial = serial.Serial(serial_dev, 9600, timeout=.02)
+        self.serial = serial.Serial(serial_dev, 115200, timeout=.5)
         self.lock = threading.Lock()
         self.commOK=False
 
     def cmd(self,cmd,timeout_in_seconds=2):
         '''Low level send command function '''
         with self.lock:
+            self.serial.reset_input_buffer()
             self.serial.write(cmd)
-            response = self.serial.readline()
+            response = self.serial.read_until(b'\r')
             while response and response[0] not in b'!=':
                 # Strip echo of command
                 response = response[1:]
